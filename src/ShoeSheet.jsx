@@ -31,20 +31,17 @@ export default function ShoeSheet({ ids, onClose, png = false }) {
   }
   const cells = { website: chunks.website.flatMap((m) => [...m[1], ...m[2]]), facebook: chunks.facebook.flatMap((m) => [...m[1], ...m[2]]) };
 
-  // প্রতি গ্রুপের আলাদা পাতা (১২টা/পাতা)। একই কাস্টমারের জুতা একই পাতায় রাখার চেষ্টা:
-  // পাতায় জায়গা না থাকলে ওই অর্ডার নতুন পাতায় যায় (Website আগে, তারপর Facebook)।
+  // সব ধরনের জুতা মিলিয়ে পাতা ভরা হয় (১২টা/পাতা)। একই কাস্টমারের জুতা একই পাতায় রাখার চেষ্টা:
+  // যে পাতায় জায়গা আছে সেখানে বসে (first-fit), তাই পাতাগুলো যতটা সম্ভব পুরো ভরে।
   const pages = [];
-  for (const g of [1, 2]) {
-    const all = [...chunks.website, ...chunks.facebook].map((m) => m[g]).filter((c) => c.length);
-    let cur = [];
-    const flush = () => { if (cur.length) pages.push({ items: cur, grp: g }); cur = []; };
-    for (const c of all) {
-      if (c.length <= 12) { if (cur.length + c.length > 12) flush(); cur.push(...c); }
-      else for (const x of c) { if (cur.length >= 12) flush(); cur.push(x); }
-    }
-    flush();
+  for (const m of [...chunks.website, ...chunks.facebook]) {
+    const c = [...m[1], ...m[2]]; if (!c.length) continue;
+    if (c.length > 12) { for (const x of c) { let pg = pages.find((p) => p.items.length < 12); if (!pg) { pg = { items: [], grp: 0 }; pages.push(pg); } pg.items.push(x); } continue; }
+    let pg = pages.find((p) => p.items.length + c.length <= 12);
+    if (!pg) { pg = { items: [], grp: 0 }; pages.push(pg); }
+    pg.items.push(...c);
   }
-  const GN = { 1: "গ্রুপ ১ · Pencil / Flats / Box Heels", 2: "গ্রুপ ২ · Balance / Wedge / Platform" };
+  const GN = { 0: "কারিগর শিট" };
   // পাতায় যেসব তারিখের অর্ডার আছে — তারিখ ধরে গোনা
   const dateLine = (pg) => { const m = new Map(); for (const c of pg.items) m.set(c.dt, (m.get(c.dt) ?? 0) + 1); return [...m.entries()].sort((x, y) => x[0].split("/").reverse().join("").localeCompare(y[0].split("/").reverse().join(""))).map(([d, n]) => `${d} (${n})`).join(" · "); };
   const okIds = list.filter((o) => o.status === "confirmed").map((o) => o.id);
@@ -62,7 +59,7 @@ export default function ShoeSheet({ ids, onClose, png = false }) {
         {canShare() && <button className="btn dark" disabled={!!busy && !busy.startsWith("✓")} onClick={async () => { try { await sharePng(refs.current.slice(0, pages.length), "LOFZ কারিগর শিট", setBusy); const er = await markDone(okIds); setBusy(er ? "⚠️ শেয়ার হয়েছে কিন্তু চিহ্ন সেভ হয়নি: " + er.message : `✓ শেয়ার হয়েছে — অর্ডারগুলো ${boxName} ঘর থেকে সরে গেছে`); } catch (e) { setBusy(e.message); } }}>📤 WhatsApp-এ পাঠান</button>}
         {busy && <span className="small" style={{ fontWeight: 700 }}>{busy}</span>}
         <button className="chip" onClick={onClose}>← ফিরে যান</button>
-        {skipped > 0 && <span className="err small">{skipped}টা অর্ডার Confirmed না হওয়ায় বাদ গেছে · </span>}<span className="muted small">Website {cells.website.length} জোড়া · Facebook {cells.facebook.length} জোড়া · {pages.length} পাতা (গ্রুপ ১: {pages.filter((p) => p.grp === 1).length} · গ্রুপ ২: {pages.filter((p) => p.grp === 2).length})</span>
+        {skipped > 0 && <span className="err small">{skipped}টা অর্ডার Confirmed না হওয়ায় বাদ গেছে · </span>}<span className="muted small">Website {cells.website.length} জোড়া · Facebook {cells.facebook.length} জোড়া · {pages.length} পাতা (সব ধরন মিলিয়ে)</span>
       </div>
       {ask && <AskPrinted what="কারিগর শিট প্রিন্ট" onYes={async () => { await markPrinted(okIds, "sheet_printed_at"); setAsk(false); setBusy("✓ কারিগর শিট প্রিন্ট চিহ্ন বসেছে"); }} onNo={() => setAsk(false)} />}
       {png && <div className="pngnote noprint">🖼️ <b>PNG SHEET</b> — নিচের "PNG ছবি ডাউনলোড" চাপুন, অথবা প্রতিটা পাতার উপরে "এই পাতার PNG"। নামানো হলে এই অর্ডারগুলো PNG ঘর থেকে সরে যাবে।</div>}
