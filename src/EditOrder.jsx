@@ -7,7 +7,7 @@ export default function EditOrder({ id, onClose, onSaved }) {
   const [o, setO] = useState(null); const [items, setItems] = useState([]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => {
-    sb.from("orders").select("id,order_no,customer_name,phone,address,delivery_charge,discount,note,order_items(product_name,image_url,size,color,quantity,price),parcels(id)")
+    sb.from("orders").select("id,order_no,customer_name,phone,address,delivery_charge,discount,advance,is_exchange,note,order_items(product_name,image_url,size,color,quantity,price),parcels(id)")
       .eq("id", id).single().then(({ data, error }) => { if (error) return setErr(error.message); setO(data); setItems(data.order_items ?? []); });
     document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = ""; };
   }, [id]);
@@ -29,7 +29,7 @@ export default function EditOrder({ id, onClose, onSaved }) {
     if (items.some((i) => i.up)) return setErr("ছবি আপলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন");
     if (o.parcels?.length && !confirm("এই অর্ডার আগেই Steadfast-এ পাঠানো হয়েছে। অ্যাপে বদলালে Steadfast-এর COD বা ঠিকানা নিজে বদলাবে না, সেখানে আলাদা করে বদলাতে হবে। তবুও সেভ করবেন?")) return;
     setBusy(true);
-    const { error } = await sb.rpc("update_order", { p: { id: o.id, customer_name: o.customer_name, phone: o.phone, address: o.address, delivery_charge: o.delivery_charge, discount: o.discount, note: o.note,
+    const { error } = await sb.rpc("update_order", { p: { id: o.id, customer_name: o.customer_name, phone: o.phone, address: o.address, delivery_charge: o.delivery_charge, discount: o.discount, advance: Number(o.advance || 0), is_exchange: !!o.is_exchange, note: o.note,
       items: items.map(({ up, ...i }) => ({ ...i, quantity: Number(i.quantity), price: Number(i.price) })) } });
     setBusy(false);
     if (error) return setErr(error.message);
@@ -52,7 +52,9 @@ export default function EditOrder({ id, onClose, onSaved }) {
                 <input type="number" min={0} style={{ width: 90 }} {...F("delivery_charge")} />
               </div></label>
             <label>ছাড় (টাকা)<input type="number" min={0} {...F("discount")} /></label>
+            <label>অগ্রিম (Advance)<input type="number" min={0} {...F("advance")} /></label>
             <label>নোট<input {...F("note")} /></label>
+            <label className="exchk"><input type="checkbox" checked={!!o.is_exchange} onChange={(e) => setO({ ...o, is_exchange: e.target.checked })} /> 🔁 এক্সচেঞ্জ পার্সেল</label>
           </div>
         </div>
         {items.map((it, k) => (
@@ -75,7 +77,7 @@ export default function EditOrder({ id, onClose, onSaved }) {
         ))}
         <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={() => setItems((xs) => [...xs, { product_name: "", size: "", quantity: 1, price: "", image_url: "" }])}>+ আরেকটা জুতা</button>
         <div className="card">
-          <div className="totals"><span>জুতা {tk(sub)} + চার্জ {tk(o.delivery_charge)} − ছাড় {tk(o.discount)}</span><b>মোট {tk(total)}</b></div>
+          <div className="totals"><span>জুতা {tk(sub)} + চার্জ {tk(o.delivery_charge)} − ছাড় {tk(o.discount)}</span><b>মোট {tk(total)}{Number(o.advance) > 0 ? ` · অগ্রিম −${tk(o.advance)} · COD ${tk(Math.max(0, total - Number(o.advance)))}` : ""}</b></div>
           {err && <p className="err">{err}</p>}
           <button className="btn big" disabled={busy}>{busy ? "সেভ হচ্ছে..." : "💾 পরিবর্তন সেভ করুন"}</button>
         </div>

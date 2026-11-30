@@ -13,7 +13,7 @@ export function InvQr({ no }) {
 // আপনার অনুমোদিত ডিজাইন: এক A4-এ ২টা ইনভয়েস, M ID লাল, নিচে Thank you
 export async function loadOrders(ids) {
   const { data } = await sb.from("orders")
-    .select("id,order_no,source,status,invoice_printed_at,invoice_png_at,invoice_opened_at,order_date,customer_name,phone,address,delivery_charge,discount,total,order_items(product_name,image_url,size,color,quantity,price),parcels(consignment_id,tracking_code)")
+    .select("id,order_no,source,status,invoice_printed_at,invoice_png_at,invoice_opened_at,order_date,customer_name,phone,address,delivery_charge,discount,total,advance,is_exchange,order_items(product_name,image_url,size,color,quantity,price),parcels(consignment_id,tracking_code)")
     .in("id", ids);
   const byId = Object.fromEntries((data ?? []).map((o) => [o.id, o]));
   return ids.map((i) => byId[i]).filter(Boolean);
@@ -47,8 +47,9 @@ const d2 = (s) => { const d = new Date(s); return `${String(d.getDate()).padStar
 export function InvoiceSheet({ o }) {
   const items = o.order_items ?? [];
   // ২টা পর্যন্ত জুতা: বড় ছবি; বেশি হলে ছবি ছোট হয়ে এক পাতায় ২টা ইনভয়েসই থাকে
-  const rh = items.length <= 2 ? 18 : Math.max(7.5, 38 / items.length);
-  const fill = Math.max(0, 38 - items.length * rh);
+  const room = Number(o.advance) > 0 ? 27 : 38; // অগ্রিম থাকলে ২টা বাড়তি লাইন, তাই জুতার ঘর একটু ছোট
+  const rh = items.length <= 2 ? Math.min(18, room / 2) : Math.max(7.5, room / items.length);
+  const fill = Math.max(0, room - items.length * rh);
   return (
     <div className="inv">
       <div className="ihd">
@@ -68,7 +69,7 @@ export function InvoiceSheet({ o }) {
         </div>
         <div className="d">
           <div><span className="k">DATE :</span> <span className="v">{d2(o.order_date)}</span></div>
-          <div><span className="k">INVOICE :</span> <span className="v">{o.order_no}</span></div>
+          <div><span className="k">INVOICE :</span> <span className="v">{o.order_no}{o.is_exchange ? <b style={{ color: "#c0392b" }}> · EXCHANGE</b> : null}</span></div>
           <div><span className="k">PARCEL ID :</span> <span className="v">{o.parcels?.find((p) => p.consignment_id)?.consignment_id ?? "—"}</span></div>
         </div>
       </div>
@@ -84,7 +85,11 @@ export function InvoiceSheet({ o }) {
           <tr style={{ height: fill + "mm" }}><td /><td /><td /><td /></tr>
           {Number(o.discount) > 0 && <tr className="sum"><td className="l" colSpan={3}>Discount</td><td>-{tk(o.discount)}</td></tr>}
           <tr className="sum"><td className="l" colSpan={3}>Charge (Delivery)</td><td>{tk(o.delivery_charge)}</td></tr>
-          <tr className="sum"><td className="l" colSpan={3}>Total</td><td className="t">{tk(o.total)}</td></tr>
+          {Number(o.advance) > 0 ? <>
+            <tr className="sum"><td className="l" colSpan={3}>Total</td><td>{tk(o.total)}</td></tr>
+            <tr className="sum"><td className="l" colSpan={3}>Advance Paid</td><td>-{tk(o.advance)}</td></tr>
+            <tr className="sum"><td className="l" colSpan={3}>Due (COD)</td><td className="t">{tk(Math.max(0, Number(o.total) - Number(o.advance)))}</td></tr>
+          </> : <tr className="sum"><td className="l" colSpan={3}>Total</td><td className="t">{tk(o.total)}</td></tr>}
         </tbody>
       </table>
       <div className="ity">Thank you for shopping with LOFZ</div>

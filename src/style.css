@@ -624,3 +624,7 @@ html:not([data-theme="dark"]) .top{background:transparent}
 .dday.on{background:#8E2C3F;color:#fff;border-color:#8E2C3F}
 .dday.pick{outline:3px solid #C9972B;outline-offset:1px}
 .dp-note{opacity:.85}
+
+/* এক্সচেঞ্জ চেকবক্স */
+.exchk{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14.5px;color:var(--fg);margin-top:10px;padding:8px 10px;border:1px dashed #c0392b55;border-radius:10px;background:#fff7f5}
+.exchk input{width:20px;height:20px;accent-color:#c0392b}

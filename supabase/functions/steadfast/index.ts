@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
   }
 
   if (b.action === "book") {
-    const { data: o } = await admin.from("orders").select("id,order_no,customer_name,phone,address,total,status,order_items(product_name,size,quantity)").eq("id", b.order_id).single();
+    const { data: o } = await admin.from("orders").select("id,order_no,customer_name,phone,address,total,advance,is_exchange,status,order_items(product_name,size,quantity)").eq("id", b.order_id).single();
     if (!o) return reply({ error: "অর্ডার পাওয়া যায়নি" }, 404);
     const { data: ex } = await admin.from("parcels").select("tracking_code,delivery_status").eq("order_id", o.id).maybeSingle();
     if (ex) return reply({ error: "এই অর্ডার আগেই Steadfast-এ আছে (" + (ex.tracking_code ?? ex.delivery_status ?? "") + ")" }, 400);
@@ -110,10 +110,14 @@ Deno.serve(async (req) => {
       }
     }
     let phone = String(o.phone).replace(/\D/g, ""); if (phone.startsWith("88")) phone = phone.slice(2);
+    // অগ্রিম থাকলে মোট থেকে কেটে COD; প্রতিটা পার্সেলের নোটে সবসময় পলিসি থাকে
+    const cod = Math.max(0, Number(o.total) - Number(o.advance ?? 0));
+    const POLICY = "রিটার্ন অপশন নেই, শুধু এক্সচেঞ্জ। সাইজ সমস্যা হলে পার্সেল রিসিভ করে LOFZ পেজে মেসেজ দিতে বলুন।";
+    const sfNote = [o.is_exchange ? "🔁 EXCHANGE পার্সেল — কাস্টমারের কাছ থেকে পুরনো জুতা ফেরত নিন।" : "", Number(o.advance ?? 0) > 0 ? `অগ্রিম ${Number(o.advance)} টাকা নেওয়া হয়েছে।` : "", String(b.note ?? "").trim(), POLICY].filter(Boolean).join(" | ").slice(0, 500);
     const { body } = await sf("/create_order", { method: "POST", body: JSON.stringify({
       invoice: String(o.order_no).replace(/[^A-Za-z0-9_-]/g, ""), recipient_name: o.customer_name.slice(0, 100),
-      recipient_phone: phone, recipient_address: String(o.address ?? "").slice(0, 250), cod_amount: Number(o.total),
-      note: b.note ?? "", item_description: (o.order_items ?? []).map((i: any) => `${i.product_name} ${i.size} x${i.quantity}`).join(", ").slice(0, 250),
+      recipient_phone: phone, recipient_address: String(o.address ?? "").slice(0, 250), cod_amount: cod,
+      note: sfNote, item_description: ((o.is_exchange ? "EXCHANGE: " : "") + (o.order_items ?? []).map((i: any) => `${i.product_name} ${i.size} x${i.quantity}`).join(", ")).slice(0, 250),
     }) });
     const c = body?.consignment;
     if (body?.status !== 200 || !c) return reply({ error: body?.message ?? JSON.stringify(body?.errors ?? body) }, 400);

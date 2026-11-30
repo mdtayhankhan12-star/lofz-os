@@ -68,7 +68,7 @@ export function parseOrderText(text) {
 
 export default function NewOrder({ onCreated, book }) {
   const [doBook, setDoBook] = useState(!!book);
-  const [c, setC] = useState({ name: "", phone: "", address: "", delivery_charge: 80, discount: 0, note: "" });
+  const [c, setC] = useState({ name: "", phone: "", address: "", delivery_charge: 80, discount: 0, advance: 0, is_exchange: false, note: "" });
   const [items, setItems] = useState([blankItem()]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState(null);
@@ -105,6 +105,7 @@ export default function NewOrder({ onCreated, book }) {
   const setItem = (k, v) => setItems((xs) => xs.map((x, i) => (i === k ? { ...x, ...v } : x)));
   const sub = items.reduce((a, i) => a + Number(i.quantity || 0) * Number(i.price || 0), 0);
   const total = sub + Number(c.delivery_charge || 0) - Number(c.discount || 0);
+  const cod = Math.max(0, total - Number(c.advance || 0)); // অগ্রিম কেটে Steadfast-এ যত টাকা তুলবে
 
   const checkPhone = async () => {
     const ph = c.phone.replace(/\D/g, "");
@@ -187,9 +188,11 @@ export default function NewOrder({ onCreated, book }) {
             </div>
           </label>
           <label>ছাড় (থাকলে)<input type="number" min={0} value={c.discount} onChange={(e) => setC({ ...c, discount: e.target.value })} /></label>
+          <label>অগ্রিম (Advance) পেয়েছেন<input type="number" min={0} value={c.advance} onChange={(e) => setC({ ...c, advance: e.target.value })} placeholder="যেমন 200" /></label>
           <label>নোট (ঐচ্ছিক)<input value={c.note} onChange={(e) => setC({ ...c, note: e.target.value })} /></label>
         </div>
-        <div className="totals"><span>জুতা: {tk(sub)}</span><span>মোট: <b>{tk(total)}</b></span></div>
+        <label className="exchk"><input type="checkbox" checked={c.is_exchange} onChange={(e) => setC({ ...c, is_exchange: e.target.checked })} /> 🔁 এটা <b>এক্সচেঞ্জ</b> পার্সেল — রাইডার কাস্টমারের কাছ থেকে পুরনো জুতা ফেরত আনবে</label>
+        <div className="totals"><span>জুতা: {tk(sub)}</span>{Number(c.advance) > 0 && <span>অগ্রিম: −{tk(c.advance)}</span>}<span>{Number(c.advance) > 0 ? "Steadfast-এ তুলবে (COD)" : "মোট"}: <b>{tk(cod)}</b></span></div>
         {err && <p className="err">{err}</p>}
         <label className="bookchk"><input type="checkbox" checked={doBook} onChange={(e) => setDoBook(e.target.checked)} /> সেভ করার সাথে সাথে Steadfast-এ পার্সেল বুক করুন 🚚</label>
         <button className="btn big" disabled={busy}>{busy ? "তৈরি হচ্ছে..." : doBook ? "📦 অর্ডার সেভ + Steadfast বুক" : "🧾 Generate Invoice"}</button>
